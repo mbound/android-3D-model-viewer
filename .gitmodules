@@ -1,4 +1,4 @@
 [submodule "engine"]
 	path = engine
-	url = https://github.com/the3deer/android-3D-engine.git
-	branch = main
+	url = https://github.com/mbound/android-3D-engine.git
+	branch = architecture/navigation-v0.1
