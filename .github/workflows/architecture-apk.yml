@@ -3,6 +3,9 @@ on:
   push:
     branches: ['architecture/**']
   workflow_dispatch:
+concurrency:
+  group: architecture-apk-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -17,9 +20,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - name: Install Android SDK and native toolchain
-        run: sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+        run: |
+          sdkmanager --version
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
       - name: Test engine and build debug APK
         run: |
           chmod +x gradlew
