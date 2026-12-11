@@ -57,6 +57,7 @@ import org.the3deer.android.viewer.databinding.ActivityMainBinding
 import org.the3deer.android.viewer.settings.SettingsFragment
 import org.the3deer.android.viewer.ui.dialogs.AnimationDialogFragment
 import org.the3deer.android.viewer.ui.dialogs.CameraDialogFragment
+import org.the3deer.android.viewer.ui.dialogs.ComponentVisibilityDialogFragment
 import org.the3deer.android.viewer.ui.dialogs.ModelInfoDialogFragment
 import org.the3deer.android.viewer.ui.dialogs.SceneDialogFragment
 import org.the3deer.android.viewer.util.ContentUtils
@@ -792,6 +793,10 @@ class MainActivity : AppCompatActivity(), EventListener, ContentUtils.ContentRes
 
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.nav_components) {
+            ComponentVisibilityDialogFragment().show(supportFragmentManager, "component_visibility_dialog")
+            return true
+        }
         if (item.itemId == R.id.nav_settings) {
             navController.navigate(R.id.nav_settings)
         } else if (item.itemId == R.id.nav_info) {

@@ -11,8 +11,8 @@ android {
         applicationId = "org.mbound.android.viewer"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "5.1.0-architecture.0.1"
+        versionCode = 15
+        versionName = "5.1.0-architecture.0.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

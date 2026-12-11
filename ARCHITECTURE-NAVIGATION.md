@@ -28,3 +28,6 @@ APK: app/build/outputs/apk/debug/app-debug.apk (debug-signed, not production rel
 - Test APK installation alongside the original viewer.
 
 These are acceptance tests, not claims that they have already passed on a physical Android device.
+
+## Component visibility preview 0.2
+Open Components / layers from the viewer toolbar or overflow menu. Tap a group or component to toggle it; long-press to isolate; use Show all to clear the user filter. Search matches imported names and parent-node paths. A group row controls the entire group, even when search filters its displayed members. Visibility changes are session-local, leave source geometry untouched, and do not reframe the camera. Native CAD layers only appear as separate entries when the importer/export preserves corresponding mesh or node boundaries. A merged single mesh cannot be subdivided here. Parent-bound meshes respect parent visibility. Debug builds may have different signing keys between CI runs; uninstall the previous custom preview if Android rejects an update.
