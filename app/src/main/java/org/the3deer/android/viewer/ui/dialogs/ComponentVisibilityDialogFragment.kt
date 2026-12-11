@@ -25,7 +25,8 @@ import java.util.IdentityHashMap
 
 /** Non-destructive visibility controls for the active, already-imported scene. */
 class ComponentVisibilityDialogFragment : DialogFragment() {
-    private data class Component(val obj: Object3D, val name: String, val group: String)
+    private data class Group(val key: String, val label: String, val path: String, val layer: Boolean)
+    private data class Component(val obj: Object3D, val name: String, val group: Group)
     private data class Row(val label: String, val members: List<Component>, val group: Boolean)
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -40,22 +41,26 @@ class ComponentVisibilityDialogFragment : DialogFragment() {
         fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
         fun nodeLabel(node: Node): String =
             node.name?.takeIf { it.isNotBlank() } ?: node.id?.takeIf { it.isNotBlank() } ?: "Node"
-        fun nodePath(node: Node?): List<String> {
-            val result = mutableListOf<String>()
+        fun nodePath(node: Node?): List<Node> {
+            val result = mutableListOf<Node>()
             val visited = IdentityHashMap<Node, Boolean>()
             var current = node
             while (current != null && visited.put(current, true) == null) {
-                result.add(nodeLabel(current))
+                result.add(current)
                 current = current.parent
             }
             return result.asReversed()
         }
 
+        // Use node identity, not its display name, to distinguish repeated layer names.
+        val nodeKeys = IdentityHashMap<Node, Int>()
+        fun key(node: Node): String = nodeKeys.getOrPut(node) { nodeKeys.size }.toString()
         val components = scene.objects.toList()
             .filter { !it.isDecorator && it.isRender }
             .mapIndexed { index, obj ->
                 val node = obj.parentNode
-                val path = nodePath(node)
+                val nodes = nodePath(node)
+                val path = nodes.map { nodeLabel(it) }
                 val objectName = obj.name?.takeIf { it.isNotBlank() && !it.startsWith("object_") }
                     ?: obj.id?.takeIf { it.isNotBlank() && !it.startsWith("object_") }
                 val nodeName = path.lastOrNull()
@@ -65,15 +70,30 @@ class ComponentVisibilityDialogFragment : DialogFragment() {
                     objectName != null -> objectName
                     else -> "Component ${index + 1}"
                 }
-                val group = path.dropLast(1).joinToString(" / ").ifBlank {
-                    getString(R.string.component_ungrouped)
+                // The outermost named architectural layer owns every descendant mesh,
+                // including a mesh attached directly to the layer node itself.
+                val layerIndex = LayerNames.layerIndex(path)
+                val group = if (layerIndex >= 0) {
+                    val raw = path[layerIndex]
+                    Group("layer:" + key(nodes[layerIndex]), LayerNames.display(raw),
+                        path.take(layerIndex + 1).joinToString(" / "), true)
+                } else {
+                    val parent = nodes.dropLast(1).lastOrNull()
+                    val label = path.dropLast(1).joinToString(" / ").ifBlank {
+                        getString(R.string.component_ungrouped)
+                    }
+                    Group(parent?.let { "node:" + key(it) } ?: "ungrouped", label, label, false)
                 }
                 Component(obj, name, group)
             }
         if (components.isEmpty()) return builder.setMessage(R.string.component_none).create()
 
         // Stable row order; object references rather than names are the selection identity.
-        val groups = components.groupBy { it.group }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+        val groups = components.groupBy { it.group }.entries.sortedWith(
+            compareBy<Map.Entry<Group, List<Component>>> { !it.key.layer }
+                .thenBy(String.CASE_INSENSITIVE_ORDER) { it.key.label }
+        )
+        val hasLayers = groups.any { it.key.layer }
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(4))
@@ -93,6 +113,10 @@ class ComponentVisibilityDialogFragment : DialogFragment() {
         val hide = Button(context).apply { setText(R.string.component_hide_all) }
         controls.addView(show, LinearLayout.LayoutParams(0, -2, 1f))
         controls.addView(hide, LinearLayout.LayoutParams(0, -2, 1f))
+        val details = CheckBox(context).apply {
+            setText(R.string.component_show_details)
+            isChecked = !hasLayers
+        }
         val list = ListView(context)
         val empty = TextView(context).apply {
             setText(R.string.component_no_match)
@@ -107,6 +131,7 @@ class ComponentVisibilityDialogFragment : DialogFragment() {
         content.addView(summary)
         content.addView(help)
         content.addView(controls)
+        content.addView(details)
         content.addView(listFrame, LinearLayout.LayoutParams(-1, dp(320)))
 
         var rows = emptyList<Row>()
@@ -139,10 +164,12 @@ class ComponentVisibilityDialogFragment : DialogFragment() {
             val q = search.text.toString().trim()
             rows = groups.flatMap { (group, members) ->
                 val matching = members.filter {
-                    q.isEmpty() || group.contains(q, ignoreCase = true) || it.name.contains(q, ignoreCase = true)
+                    q.isEmpty() || group.label.contains(q, ignoreCase = true) || group.path.contains(q, ignoreCase = true) || it.name.contains(q, ignoreCase = true)
                 }
                 if (matching.isEmpty()) emptyList()
-                else listOf(Row(group, members, true)) + matching.map { Row(it.name, listOf(it), false) }
+                else listOf(Row(group.label, members, true)) +
+                    if (details.isChecked || q.isNotEmpty()) matching.map { Row(it.name, listOf(it), false) }
+                    else emptyList()
             }
             summary.text = getString(R.string.component_count, components.count { it.obj.isVisible }, components.size)
             adapter.notifyDataSetChanged()
@@ -173,6 +200,7 @@ class ComponentVisibilityDialogFragment : DialogFragment() {
             refresh()
             true
         }
+        details.setOnCheckedChangeListener { _, _ -> refresh() }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refresh() }

@@ -162,4 +162,5 @@
     <string name="component_ungrouped">Ungrouped</string>
     <string name="component_group_count">%1$s (%2$d/%3$d)</string>
     <string name="component_inherited_hidden">Hidden by model or parent</string>
+    <string name="component_show_details">Show individual components</string>
 </resources>
